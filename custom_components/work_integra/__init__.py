@@ -47,6 +47,7 @@ FRONTEND_CARDS = (
     "work-integra-comp-card.js",
     "work-integra-matrix-card.js",
     "work-integra-meter-card.js",
+    "work-integra-strip-card.js",
 )
 EQ_CARD_FILE = FRONTEND_DIR / "work-integra-eq-card.js"
 EQ_CARD_URL = f"/{DOMAIN}/work-integra-eq-card.js"
