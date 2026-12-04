@@ -21,6 +21,10 @@ Fast, local UDP control — no cloud required.
   high-/low-pass, output delay, routing matrix and preset recall via services.
 - **Preset select** entity and a **live change event** when someone edits the
   DSP in the Work software.
+- **DSP entities (new in 1.9.0):** input compressor and output high-/low-pass
+  and delay as `number`/`select` entities – no helpers or automations needed.
+- **Channel strip card (new in 1.9.1):** big end-user faders with live level,
+  mute button and −/+ steps (tablets, wall panels, kiosk).
 - Fully local communication over UDP — no cloud, no account.
 
 Gain/mute tested with the **Work Pro Integra 16+**; DSP control tested with the
@@ -86,6 +90,21 @@ Additionally (one per device):
 | --- | --- | --- |
 | `select` | Preset | Recalls preset 1–16. Shows the preset last recalled from HA (the device does not report its active preset). |
 | `binary_sensor` | DSP-Verbindung | Diagnostic: on while the device answers the DSP keepalive on UDP 6001. |
+
+DSP parameters (since 1.9.0, entity category *config*):
+
+| Platform | Per channel | Range | Notes |
+| --- | --- | --- | --- |
+| `number` | Kompressor Threshold / Ratio / Attack / Release (inputs) | −60…0 dB / 1…20 / 1…500 ms / 10…5000 ms | sliders |
+| `number` | Hochpass Frequenz / Tiefpass Frequenz (outputs) | 20…20 000 Hz | box |
+| `number` | Delay (outputs) | 1…1000 ms | box |
+| `select` | Hochpass / Tiefpass Steilheit dB/Okt (outputs) | 6, 12, 18, 24, 36, 48 | |
+
+The device does not expose compressor, filter or delay values for reading. The
+entities therefore show the value last sent from HA, follow live changes made in
+the Work software (push), take the compressor from the preset image after a recall
+and restore their last state after a restart. After the first setup they show the
+Work defaults until a value is set once. The LPF slope encoding is not verified yet.
 
 ## DSP control (EQ, compressor, filters, delay, matrix, presets)
 
@@ -171,6 +190,18 @@ prefix: in1        # input_number.in1_comp_{threshold,ratio,attack,release}
 height: 300        # same height as the EQ card -> both fit side by side
 ```
 
+Since 1.9.0 the card also takes the integration's own `number` entities directly
+(no helpers, no automations):
+
+```yaml
+type: custom:work-integra-comp-card
+title: IN 1 – Kompressor
+threshold: number.integra_in1_kompressor_threshold
+ratio: number.integra_in1_kompressor_ratio
+attack: number.integra_in1_kompressor_attack
+release: number.integra_in1_kompressor_release
+```
+
 Transfer curve (input vs. output, −60 … 0 dB) in the same console look: drag
 **T** to set the threshold, drag **R** to set the ratio; attack and release (and
 fine values) via the sliders. Both cards stretch to the row height. Put them in a
@@ -201,6 +232,44 @@ output_channels: [1, 2, 3, 4, 5]     # optional: show only these outputs
 Without `inputs`/`outputs` the card uses the channel names from the integration
 options. Names in `inputs`/`outputs` always refer to channel 1…8, also when only
 some channels are shown.
+
+### Channel strip card (end users)
+
+Large channel strips for tablets and wall panels: big on/off (mute) button,
+−/+ buttons, a wide fader that sends while dragging and the live level as a
+glowing band inside the fader (same websocket stream as the meter card).
+
+```yaml
+type: custom:work-integra-strip-card
+title: Mikrofone          # optional
+step: 3                   # dB per tap on −/+
+row_height: fill          # number (px, default 104) or "fill" = fill the visible height
+dark: true                # always dark, regardless of the device's light/dark mode
+channels:
+  - name: Musik
+    icon: mdi:music
+    gain: [number.integra_in3_lautstarke, number.integra_in4_lautstarke]   # lists = linked (stereo)
+    mute: [switch.integra_in3_mute, switch.integra_in4_mute]
+    meter: [in3, in4]     # louder channel is shown
+    min: -40              # fader range for end users
+    max: 0
+  - name: Headset
+    icon: mdi:headset
+    gain: number.integra_in5_lautstarke
+    mute: switch.integra_in5_mute
+    meter: in5
+    min: -40
+    max: 6
+```
+
+- `row_height: fill` measures the visible height and keeps re-checking it
+  (e.g. when a kiosk plugin hides the header after loading), so the strips always
+  fill the screen without scrolling.
+- Mute shows **AN** (green) / **AUS** (red); with a list the channel counts as
+  muted when all members are muted.
+- For a full-screen panel use a `panel` view; combine with
+  [kiosk-mode](https://github.com/NemesisRE/kiosk-mode) (`non_admin_settings:
+  kiosk: true`) to hide header and sidebar for regular users.
 
 ### Routing matrix
 
@@ -320,7 +389,7 @@ on localhost.
 ## Roadmap
 
 - Read current DSP values from the device's parameter image (state for EQ entities)
-- Optional EQ/compressor `number` entities
+- Optional EQ `number` entities
 - Level meters via the binary meter stream
 - System master mute
 - Phantom power (48 V) per input
