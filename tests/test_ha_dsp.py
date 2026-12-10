@@ -174,7 +174,8 @@ async def test_eq_card_is_served_and_registered(hass):
     cfgs = [c.args[0][0] for c in http.async_register_static_paths.await_args_list]
     assert {c.url_path for c in cfgs} == {
         "/work_integra/work-integra-eq-card.js", "/work_integra/work-integra-comp-card.js",
-        "/work_integra/work-integra-matrix-card.js", "/work_integra/work-integra-meter-card.js"}
+        "/work_integra/work-integra-matrix-card.js", "/work_integra/work-integra-meter-card.js",
+        "/work_integra/work-integra-strip-card.js"}
     assert all(pathlib.Path(c.path).is_file() for c in cfgs)
 
     urls = [c.args[1] for c in add_js.call_args_list]
@@ -389,4 +390,43 @@ async def test_eq_stream_snapshot_and_changes(hass, hass_ws_client, fake_device)
     assert ev == {"side": "output", "channel": 2, "band": 5, "param": "gain", "value": -3.5}
     await asyncio.sleep(0.1)
     assert any(ib.decode_set(p)["kind"] == "peq" and ib.decode_set(p)["side"] == "output" for p in _sets(fake))
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_dsp_entities_send_and_follow_push(hass, fake_device):
+    """1.9.0: Kompressor/Filter/Delay als Entitäten – senden und folgen anderen Clients."""
+    fake, port = fake_device
+    entry, _ = await _setup(hass, port)
+
+    thr = "number.integra_127_0_0_1_funk_hand_kompressor_threshold"
+    hpf = "number.integra_127_0_0_1_ls_vorne_hochpass_frequenz"
+    dly = "number.integra_127_0_0_1_ls_mitte_delay"
+    slope = "select.integra_127_0_0_1_ls_vorne_hochpass_steilheit_db_okt"
+    for eid in (thr, hpf, dly, slope):
+        assert hass.states.get(eid) is not None, eid
+
+    fake.received.clear()
+    await hass.services.async_call("number", "set_value", {"entity_id": thr, "value": -12}, blocking=True)
+    await hass.services.async_call("number", "set_value", {"entity_id": hpf, "value": 80}, blocking=True)
+    await hass.services.async_call("number", "set_value", {"entity_id": dly, "value": 12}, blocking=True)
+    await hass.services.async_call("select", "select_option", {"entity_id": slope, "option": "24"}, blocking=True)
+    await asyncio.sleep(0.2)
+    sets = [ib.decode_set(p) for p in _sets(fake)]
+    got = {(d["kind"], d["channel"], d["param"], d["value"]) for d in sets}
+    assert ("compressor", 1, "threshold", -12) in got
+    assert ("hpf", 1, "frequency", 80) in got
+    assert ("delay", 2, "delay", 12) in got
+    assert ("hpf", 1, "slope", 24) in got
+    assert float(hass.states.get(thr).state) == -12
+
+    other = ib.IntegraDspClient("127.0.0.1", port)
+    await other.connect(keepalive=False)
+    other.set_comp_threshold(1, -30)
+    other.set_hpf(1, hz=120, slope=12)
+    await asyncio.sleep(0.2)
+    await hass.async_block_till_done()
+    other.close()
+    assert float(hass.states.get(thr).state) == -30
+    assert float(hass.states.get(hpf).state) == 120
+    assert hass.states.get(slope).state == "12"
     assert await hass.config_entries.async_unload(entry.entry_id)

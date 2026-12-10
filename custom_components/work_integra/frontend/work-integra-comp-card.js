@@ -5,14 +5,15 @@
  *   type: custom:work-integra-comp-card
  *   title: Kanal 1 – Kompressor
  *   prefix: in1          # Helfer input_number.in1_comp_{threshold,ratio,attack,release}
- *   # oder explizit: threshold/ratio/attack/release: input_number.x
+ *   # oder explizit: threshold/ratio/attack/release: input_number.x oder number.x
+ *   # (number-Entitäten der Integration ab 1.9.0, ohne Helfer/Automationen)
  *   height: 300          # px, gleiche Höhe wie die EQ-Karte -> nebeneinander nutzbar
  *
  * Bedienung: Punkt T ziehen = Threshold, Punkt R ziehen = Ratio; Feinwerte und
  * Attack/Release über die Regler unter der Grafik.
  */
 
-const COMP_VERSION = "1.8.0";
+const COMP_VERSION = "1.9.0";
 const C_T = "#ff9f1a";   // Threshold
 const C_R = "#2ee6d6";   // Ratio
 const C_A = "#3d9bff";   // Attack
@@ -231,7 +232,7 @@ class WorkIntegraCompCard extends HTMLElement {
       const id = this._config.ent[k], v = this._v[k];
       if (!id || this._sent[k] === v) continue;
       this._sent[k] = v;
-      this._hass.callService("input_number", "set_value", { entity_id: id, value: v });
+      this._hass.callService(id.startsWith("number.") ? "number" : "input_number", "set_value", { entity_id: id, value: v });
     }
     this._pending = {};
   }

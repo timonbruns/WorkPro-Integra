@@ -24,6 +24,7 @@ from .const import (
     OUTPUT_GAIN_MIN_DB,
 )
 from .coordinator import IntegraCoordinator
+from .dsp_entities import build_dsp_numbers
 
 
 async def async_setup_entry(
@@ -38,6 +39,8 @@ async def async_setup_entry(
     for channel in range(coordinator.inputs):
         entities.append(IntegraGain(coordinator, entry, "input", channel))
     async_add_entities(entities)
+    # Kompressor (Eingänge), Hoch-/Tiefpass und Delay (Ausgänge)
+    async_add_entities(build_dsp_numbers(coordinator, entry))
 
 
 class IntegraGain(CoordinatorEntity[IntegraCoordinator], NumberEntity):

@@ -11,6 +11,7 @@ from homeassistant.helpers.restore_state import RestoreEntity
 
 from .const import DOMAIN, PRESET_COUNT
 from .coordinator import IntegraCoordinator
+from .dsp_entities import build_dsp_selects
 from .services import async_recall_preset
 
 PRESET_OPTIONS = [f"Preset {n}" for n in range(1, PRESET_COUNT + 1)]
@@ -35,7 +36,7 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     coordinator: IntegraCoordinator = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([IntegraPresetSelect(coordinator, entry)])
+    async_add_entities([IntegraPresetSelect(coordinator, entry), *build_dsp_selects(coordinator, entry)])
 
 
 class IntegraPresetSelect(RestoreEntity, SelectEntity):
