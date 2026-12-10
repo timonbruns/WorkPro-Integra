@@ -244,6 +244,7 @@ type: custom:work-integra-strip-card
 title: Mikrofone          # optional
 step: 3                   # dB per tap on −/+
 row_height: fill          # number (px, default 104) or "fill" = fill the visible height
+fill_rows: 4              # optional: size rows as if the card had 4 (equal rows in side-by-side cards)
 dark: true                # always dark, regardless of the device's light/dark mode
 channels:
   - name: Musik

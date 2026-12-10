@@ -20,6 +20,8 @@
  * Größe: row_height (Standard 104 px) skaliert Schrift, Tasten und Fader mit.
  *        row_height: fill  -> Zeilen füllen die sichtbare Höhe des Browsers
  *        (für Wandpanels/Kiosk, passt sich bei Größenänderung an).
+ *        fill_rows: 4  -> Höhe so aufteilen, als hätte die Karte 4 Zeilen
+ *        (gleich hohe Zeilen in nebeneinanderliegenden Karten).
  * Farben: dark: true -> immer dunkles Design, unabhängig vom Hell-/Dunkelmodus
  *         des Geräts (z. B. Wandpanel, dessen Browser im Hellmodus läuft).
  *
@@ -28,7 +30,7 @@
  * Der Pegel läuft als Leuchtband im Fader (Websocket, keine Entitäten).
  */
 
-const STRIP_VERSION = "1.9.4";
+const STRIP_VERSION = "1.9.5";
 const S_SEND_INTERVAL = 100;   // ms zwischen zwei Sendungen beim Ziehen
 const S_HOLD = 2500;           // ms, in denen der gesendete Wert Vorrang hat
 const M_MIN = -60, M_MAX = 0;  // Skala des Pegelbands
@@ -51,6 +53,7 @@ class WorkIntegraStripCard extends HTMLElement {
       entry_id: config.entry_id,
       fill: config.row_height === "fill",
       dark: config.dark === true,
+      fill_rows: Number(config.fill_rows) || 0,
       row_height: Number(config.row_height) || 104,
       channels: config.channels.map((c) => {
         const list = (v) => (Array.isArray(v) ? v : v ? [v] : []).map(String);
@@ -104,7 +107,7 @@ class WorkIntegraStripCard extends HTMLElement {
   }
 
   _fitHeight() {
-    const n = this._config.channels.length;
+    const n = Math.max(this._config.fill_rows, this._config.channels.length);
     const top = this._fitTop();
     const title = this._config.title ? 44 : 0;
     const avail = window.innerHeight - top - title - 34;
@@ -198,9 +201,10 @@ class WorkIntegraStripCard extends HTMLElement {
           --disabled-text-color: #6f6f6f; --primary-color: #0a8fd8;
           color-scheme: dark; }
         ha-card { background: #121212 !important; border: none !important; box-shadow: none !important; }` : ""}
-        ha-card { padding: 14px 16px 16px; box-sizing: border-box; }
+        ha-card { display: block; padding: 14px 16px 16px; box-sizing: border-box; container-type: inline-size; }
         .title { font-size: 1.3em; font-weight: 600; margin: 0 2px 12px; color: var(--primary-text-color); }
-        .row { display: grid; grid-template-columns: min(${px(92, 190)}, 17vw) min(${px(52, 120)}, 10vw) 1fr min(${px(52, 120)}, 10vw); gap: min(${px(10, 18)}, 1.6vw); align-items: center;
+        .row { display: grid; grid-template-columns: min(${px(92, 190)}, 17vw) min(${px(52, 120)}, 10vw) 1fr min(${px(52, 120)}, 10vw); gap: min(${px(10, 18)}, 1.6vw);
+               grid-template-columns: min(${px(92, 190)}, 16cqw) min(${px(52, 120)}, 10cqw) 1fr min(${px(52, 120)}, 10cqw); gap: min(${px(10, 18)}, 1.6cqw); align-items: center;
                height: ${rh}px; margin-bottom: ${px(12, 14)}; }
         .row:last-child { margin-bottom: 0; }
         .onoff { height: 100%; border: none; border-radius: ${px(18)}; cursor: pointer; display: flex;
